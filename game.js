@@ -3,6 +3,7 @@ const ctx = canvas.getContext('2d');
 
 // Máximo tiempo entre frames, para que la pelota no atraviese nada.
 const MAX_DT = 1 / 30;
+const PADDLE_SPEED = 500; // px/s con teclado
 
 const state = {
   phase: 'serve', // 'serve' | 'playing' | 'paused' | 'won' | 'lost'
@@ -14,9 +15,54 @@ const state = {
   explosions: [], // { x, y, w, h, color, startTime }
 };
 
+const keys = { ArrowLeft: false, ArrowRight: false };
 let lastTime = null;
 
-function update(dt) {}
+function canMovePaddle() {
+  return state.phase === 'serve' || state.phase === 'playing';
+}
+
+function setPaddleX(x) {
+  const { paddle } = state;
+  paddle.x = Math.max(0, Math.min(x, canvas.width - paddle.w));
+}
+
+function stickBallToPaddle() {
+  const { paddle, ball } = state;
+  ball.x = paddle.x + (paddle.w - ball.w) / 2;
+  ball.y = paddle.y - ball.h;
+}
+
+function update(dt) {
+  if (canMovePaddle()) {
+    const direction = keys.ArrowRight - keys.ArrowLeft;
+    setPaddleX(state.paddle.x + direction * PADDLE_SPEED * dt);
+  }
+  if (state.phase === 'serve') stickBallToPaddle();
+}
+
+window.addEventListener('keydown', (event) => {
+  if (!(event.code in keys)) return;
+  event.preventDefault();
+  keys[event.code] = true;
+});
+
+window.addEventListener('keyup', (event) => {
+  if (event.code in keys) keys[event.code] = false;
+});
+
+// Sin foco no llega el keyup y la paleta seguiría moviéndose sola.
+window.addEventListener('blur', () => {
+  keys.ArrowLeft = false;
+  keys.ArrowRight = false;
+});
+
+// Se escucha en window para que la paleta llegue al borde aunque el cursor salga del canvas.
+window.addEventListener('mousemove', (event) => {
+  if (!canMovePaddle()) return;
+  const mouseX = event.clientX - canvas.getBoundingClientRect().left;
+  setPaddleX(mouseX - state.paddle.w / 2);
+});
 
 function draw() {
   const { paddle, ball } = state;
