@@ -4,6 +4,25 @@ const ctx = canvas.getContext('2d');
 // Máximo tiempo entre frames, para que la pelota no atraviese nada.
 const MAX_DT = 1 / 30;
 const PADDLE_SPEED = 500; // px/s con teclado
+const BALL_SPEED = 360; // px/s
+const SERVE_MIN_ANGLE = 20; // grados respecto a la vertical
+const SERVE_MAX_ANGLE = 60;
+const WALL = { x: 80, y: 60, columns: 10, blockW: 64, blockH: 32 };
+const BLOCK_POINTS = 10;
+const ROW_COLORS = ['red', 'yellow', 'cyan', 'magenta', 'hotpink', 'green']; // de arriba abajo
+
+function createBlocks() {
+  return ROW_COLORS.flatMap((color, row) =>
+    Array.from({ length: WALL.columns }, (_, column) => ({
+      x: WALL.x + column * WALL.blockW,
+      y: WALL.y + row * WALL.blockH,
+      w: WALL.blockW,
+      h: WALL.blockH,
+      color,
+      alive: true,
+    })),
+  );
+}
 
 const state = {
   phase: 'serve', // 'serve' | 'playing' | 'paused' | 'won' | 'lost'
@@ -11,12 +30,13 @@ const state = {
   lives: 3,
   paddle: { x: 319, y: 560, w: 162, h: 14 },
   ball: { x: 392, y: 544, w: 16, h: 16, vx: 0, vy: 0 },
-  blocks: [], // { x, y, w, h, color, alive }
+  blocks: createBlocks(), // { x, y, w, h, color, alive }
   explosions: [], // { x, y, w, h, color, startTime }
 };
 
 const keys = { ArrowLeft: false, ArrowRight: false };
 let lastTime = null;
+let phaseBeforePause = null;
 
 function canMovePaddle() {
   return state.phase === 'serve' || state.phase === 'playing';
@@ -33,15 +53,151 @@ function stickBallToPaddle() {
   ball.y = paddle.y - ball.h;
 }
 
+function serve() {
+  if (state.phase !== 'serve') return;
+  const degrees = SERVE_MIN_ANGLE + Math.random() * (SERVE_MAX_ANGLE - SERVE_MIN_ANGLE);
+  const angle = (degrees * Math.PI) / 180;
+  const side = Math.random() < 0.5 ? -1 : 1;
+  stickBallToPaddle();
+  state.ball.vx = side * BALL_SPEED * Math.sin(angle);
+  state.ball.vy = -BALL_SPEED * Math.cos(angle);
+  state.phase = 'playing';
+}
+
+function resetBall() {
+  state.ball.vx = 0;
+  state.ball.vy = 0;
+  state.phase = 'serve';
+  stickBallToPaddle();
+}
+
+function loseLife() {
+  state.lives -= 1;
+  if (state.lives === 0) state.phase = 'lost';
+  else resetBall();
+}
+
+function restart() {
+  state.score = 0;
+  state.lives = 3;
+  state.blocks = createBlocks();
+  state.explosions = [];
+  resetBall();
+}
+
+// Espacio y clic: reinician tras ganar o perder; si no, sacan.
+function pressAction() {
+  if (state.phase === 'won' || state.phase === 'lost') restart();
+  else serve();
+}
+
+function bounceOnWalls() {
+  const { ball } = state;
+  if (ball.x < 0) {
+    ball.x = 0;
+    ball.vx = Math.abs(ball.vx);
+  } else if (ball.x + ball.w > canvas.width) {
+    ball.x = canvas.width - ball.w;
+    ball.vx = -Math.abs(ball.vx);
+  }
+  if (ball.y < 0) {
+    ball.y = 0;
+    ball.vy = Math.abs(ball.vy);
+  }
+}
+
+// Solo rebota si la pelota llega desde arriba; un golpe de lado no la salva.
+function bounceOnPaddle(previousBottom) {
+  const { paddle, ball } = state;
+  const cameFromAbove = previousBottom <= paddle.y;
+  const reachedPaddle = ball.y + ball.h >= paddle.y;
+  const overlapsX = ball.x + ball.w > paddle.x && ball.x < paddle.x + paddle.w;
+  if (ball.vy > 0 && cameFromAbove && reachedPaddle && overlapsX) {
+    ball.y = paddle.y - ball.h;
+    ball.vy = -ball.vy;
+  }
+}
+
+// Tamaño del solape entre dos rectángulos en cada eje; <= 0 si no se tocan.
+function overlap(a, b) {
+  return {
+    x: Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x),
+    y: Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y),
+  };
+}
+
+// El bloque que más solapa la pelota: en la junta entre dos bloques, es el que ha golpeado.
+function findHitBlock() {
+  let hit = null;
+  let hitArea = 0;
+  for (const block of state.blocks) {
+    if (!block.alive) continue;
+    const { x, y } = overlap(state.ball, block);
+    if (x > 0 && y > 0 && x * y > hitArea) {
+      hit = block;
+      hitArea = x * y;
+    }
+  }
+  return hit;
+}
+
+// Rompe como máximo un bloque y rebota en el eje del lado golpeado.
+function hitBlocks(previous) {
+  const { ball } = state;
+  const block = findHitBlock();
+  if (!block) return;
+  block.alive = false;
+  state.score += BLOCK_POINTS;
+  if (state.blocks.every((other) => !other.alive)) state.phase = 'won';
+
+  const before = overlap(previous, block);
+  let vertical = before.y <= 0; // venía de arriba o de abajo
+  const horizontal = before.x <= 0; // venía de un lado
+  if (vertical === horizontal) {
+    // Golpe en una esquina: manda el eje con menos penetración.
+    const now = overlap(ball, block);
+    vertical = now.y <= now.x;
+  }
+
+  if (vertical) {
+    ball.y = ball.vy > 0 ? block.y - ball.h : block.y + block.h;
+    ball.vy = -ball.vy;
+  } else {
+    ball.x = ball.vx > 0 ? block.x - ball.w : block.x + block.w;
+    ball.vx = -ball.vx;
+  }
+}
+
+function moveBall(dt) {
+  const { ball } = state;
+  const previous = { ...ball };
+  ball.x += ball.vx * dt;
+  ball.y += ball.vy * dt;
+  bounceOnWalls();
+  bounceOnPaddle(previous.y + previous.h);
+  hitBlocks(previous);
+  if (ball.y > canvas.height) loseLife();
+}
+
 function update(dt) {
   if (canMovePaddle()) {
     const direction = keys.ArrowRight - keys.ArrowLeft;
     setPaddleX(state.paddle.x + direction * PADDLE_SPEED * dt);
   }
   if (state.phase === 'serve') stickBallToPaddle();
+  else if (state.phase === 'playing') moveBall(dt);
 }
 
 window.addEventListener('keydown', (event) => {
+  if (event.code === 'Space') {
+    event.preventDefault();
+    if (!event.repeat) pressAction();
+    return;
+  }
+  if (event.code === 'KeyP') {
+    if (!event.repeat) togglePause();
+    return;
+  }
   if (!(event.code in keys)) return;
   event.preventDefault();
   keys[event.code] = true;
@@ -64,11 +220,65 @@ window.addEventListener('mousemove', (event) => {
   setPaddleX(mouseX - state.paddle.w / 2);
 });
 
+canvas.addEventListener('mousedown', (event) => {
+  if (event.button === 0) pressAction();
+});
+
+function drawHud() {
+  ctx.fillStyle = '#fff';
+  ctx.font = '20px monospace';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText(`Puntos: ${state.score}`, 16, 30);
+  ctx.textAlign = 'right';
+  ctx.fillText(`Vidas: ${state.lives}`, canvas.width - 16, 30);
+}
+
+function drawEndMessage() {
+  if (state.phase !== 'won' && state.phase !== 'lost') return;
+  const centerX = canvas.width / 2;
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 48px monospace';
+  ctx.fillText(state.phase === 'won' ? '¡Has ganado!' : 'Has perdido', centerX, 320);
+  ctx.font = '20px monospace';
+  ctx.fillText(`Puntos: ${state.score}`, centerX, 370);
+  ctx.fillText('Pulsa Espacio o haz clic para jugar otra vez', centerX, 410);
+}
+
+function togglePause() {
+  if (state.phase === 'paused') {
+    state.phase = phaseBeforePause;
+  } else if (state.phase === 'serve' || state.phase === 'playing') {
+    phaseBeforePause = state.phase;
+    state.phase = 'paused';
+  }
+}
+
+function drawPauseMessage() {
+  if (state.phase !== 'paused') return;
+  const centerX = canvas.width / 2;
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 48px monospace';
+  ctx.fillText('Pausa', centerX, 320);
+  ctx.font = '20px monospace';
+  ctx.fillText('Pulsa P para seguir', centerX, 370);
+}
+
 function draw() {
   const { paddle, ball } = state;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (const block of state.blocks) {
+    if (block.alive) drawSprite(ctx, `block_${block.color}`, block.x, block.y, block.w, block.h);
+  }
   drawSprite(ctx, 'paddle', paddle.x, paddle.y, paddle.w, paddle.h);
   drawSprite(ctx, 'ball', ball.x, ball.y, ball.w, ball.h);
+  drawHud();
+  drawEndMessage();
+  drawPauseMessage();
 }
 
 function loop(time) {
