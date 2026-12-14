@@ -49,6 +49,7 @@ const state = {
 const keys = { ArrowLeft: false, ArrowRight: false };
 let lastTime = null;
 let phaseBeforePause = null;
+let clock = 0; // ms de juego; no avanza en pausa, así las explosiones se congelan
 
 function canMovePaddle() {
   return state.phase === 'serve' || state.phase === 'playing';
@@ -164,6 +165,8 @@ function hitBlocks(previous) {
   if (!block) return;
   block.alive = false;
   playSound(sounds.break);
+  const { x, y, w, h, color } = block;
+  state.explosions.push({ x, y, w, h, color, startTime: clock });
   state.score += BLOCK_POINTS;
   if (state.blocks.every((other) => !other.alive)) state.phase = 'won';
 
@@ -196,7 +199,14 @@ function moveBall(dt) {
   if (ball.y > canvas.height) loseLife();
 }
 
+function updateExplosions(dt) {
+  if (state.phase === 'paused') return;
+  clock += dt * 1000;
+  state.explosions = state.explosions.filter((e) => clock - e.startTime < EXPLOSION_DURATION);
+}
+
 function update(dt) {
+  updateExplosions(dt);
   if (canMovePaddle()) {
     const direction = keys.ArrowRight - keys.ArrowLeft;
     setPaddleX(state.paddle.x + direction * PADDLE_SPEED * dt);
@@ -285,12 +295,21 @@ function drawPauseMessage() {
   ctx.fillText('Pulsa P para seguir', centerX, 370);
 }
 
+function drawExplosions() {
+  for (const { x, y, w, h, color, startTime } of state.explosions) {
+    const frames = EXPLOSION_FRAMES[color];
+    const index = Math.floor(((clock - startTime) / EXPLOSION_DURATION) * frames.length);
+    drawFrame(ctx, frames[Math.min(index, frames.length - 1)], x, y, w, h);
+  }
+}
+
 function draw() {
   const { paddle, ball } = state;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   for (const block of state.blocks) {
     if (block.alive) drawSprite(ctx, `block_${block.color}`, block.x, block.y, block.w, block.h);
   }
+  drawExplosions();
   drawSprite(ctx, 'paddle', paddle.x, paddle.y, paddle.w, paddle.h);
   drawSprite(ctx, 'ball', ball.x, ball.y, ball.w, ball.h);
   drawHud();
