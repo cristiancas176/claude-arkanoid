@@ -1,6 +1,6 @@
 # SPEC 02 — Animación de rotura de bloques visible
 
-> **Status:** Borrador
+> **Status:** Implementado
 > **Depends on:** SPEC 01
 > **Date:** 2026-12-14
 > **Objective:** Hacer que la rotura de cada bloque se vea claramente, con la secuencia completa del spritesheet durante 400 ms.
@@ -61,17 +61,17 @@ El fotograma con `sx: 32` es el bloque intacto y no forma parte de la animación
 
 ## Acceptance criteria
 
-- [ ] Al abrir `index.html` no hay errores en la consola.
-- [ ] Cada bloque roto muestra, en orden, grietas, fragmentos y partículas de su propio color.
-- [ ] La animación dura 400 ms y después no queda ningún resto en pantalla.
-- [ ] La pelota rebota en el instante del golpe y puede atravesar el hueco mientras dura la animación.
-- [ ] Cada bloque sigue cayendo de un golpe y suma exactamente 10 puntos.
-- [ ] Varios bloques rotos seguidos se animan a la vez, cada uno a su ritmo.
-- [ ] Al pausar con `P` las animaciones se congelan, y al reanudar continúan donde estaban.
-- [ ] El mensaje de victoria aparece cuando termina la animación del último bloque.
-- [ ] Espacio y clic no reinician la partida ganada antes de que aparezca el mensaje.
-- [ ] Tras aparecer el mensaje, Espacio o clic reinicia como en el SPEC 01.
-- [ ] El mensaje de derrota sigue apareciendo al instante.
+- [x] Al abrir `index.html` no hay errores en la consola.
+- [x] Cada bloque roto muestra, en orden, grietas, fragmentos y partículas de su propio color.
+- [x] La animación dura 400 ms y después no queda ningún resto en pantalla.
+- [x] La pelota rebota en el instante del golpe y puede atravesar el hueco mientras dura la animación.
+- [x] Cada bloque sigue cayendo de un golpe y suma exactamente 10 puntos.
+- [x] Varios bloques rotos seguidos se animan a la vez, cada uno a su ritmo.
+- [x] Al pausar con `P` las animaciones se congelan, y al reanudar continúan donde estaban.
+- [x] El mensaje de victoria aparece cuando termina la animación del último bloque.
+- [x] Espacio y clic no reinician la partida ganada antes de que aparezca el mensaje.
+- [x] Tras aparecer el mensaje, Espacio o clic reinicia como en el SPEC 01.
+- [x] El mensaje de derrota sigue apareciendo al instante.
 
 ## Decisions
 

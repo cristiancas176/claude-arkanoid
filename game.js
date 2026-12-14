@@ -100,6 +100,7 @@ function restart() {
 
 // Espacio y clic: reinician tras ganar o perder; si no, sacan.
 function pressAction() {
+  if (isWinAnimating()) return;
   if (state.phase === 'won' || state.phase === 'lost') restart();
   else serve();
 }
@@ -272,8 +273,14 @@ function drawLives() {
   }
 }
 
+// La victoria espera a que el último bloque termine de romperse.
+function isWinAnimating() {
+  return state.phase === 'won' && state.explosions.length > 0;
+}
+
 function drawEndMessage() {
   if (state.phase !== 'won' && state.phase !== 'lost') return;
+  if (isWinAnimating()) return;
   const centerX = canvas.width / 2;
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'center';
