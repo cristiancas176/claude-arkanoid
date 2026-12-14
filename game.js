@@ -24,6 +24,18 @@ function createBlocks() {
   );
 }
 
+const sounds = {
+  bounce: new Audio('assets/sounds/ball-bounce.mp3'),
+  break: new Audio('assets/sounds/break-sound.mp3'),
+};
+
+// Vuelve al inicio para que suene aunque el anterior no haya terminado.
+function playSound(sound) {
+  sound.currentTime = 0;
+  // Si el navegador bloquea el audio, el juego sigue sin sonido.
+  sound.play().catch(() => {});
+}
+
 const state = {
   phase: 'serve', // 'serve' | 'playing' | 'paused' | 'won' | 'lost'
   score: 0,
@@ -96,13 +108,16 @@ function bounceOnWalls() {
   if (ball.x < 0) {
     ball.x = 0;
     ball.vx = Math.abs(ball.vx);
+    playSound(sounds.bounce);
   } else if (ball.x + ball.w > canvas.width) {
     ball.x = canvas.width - ball.w;
     ball.vx = -Math.abs(ball.vx);
+    playSound(sounds.bounce);
   }
   if (ball.y < 0) {
     ball.y = 0;
     ball.vy = Math.abs(ball.vy);
+    playSound(sounds.bounce);
   }
 }
 
@@ -115,6 +130,7 @@ function bounceOnPaddle(previousBottom) {
   if (ball.vy > 0 && cameFromAbove && reachedPaddle && overlapsX) {
     ball.y = paddle.y - ball.h;
     ball.vy = -ball.vy;
+    playSound(sounds.bounce);
   }
 }
 
@@ -147,6 +163,7 @@ function hitBlocks(previous) {
   const block = findHitBlock();
   if (!block) return;
   block.alive = false;
+  playSound(sounds.break);
   state.score += BLOCK_POINTS;
   if (state.blocks.every((other) => !other.alive)) state.phase = 'won';
 
