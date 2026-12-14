@@ -257,8 +257,19 @@ function drawHud() {
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.fillText(`Puntos: ${state.score}`, 16, 30);
+  drawLives();
+}
+
+// Una pelota por vida, alineadas a la derecha y con la etiqueta delante.
+function drawLives() {
+  const { w, h } = state.ball;
+  const gap = 6;
+  const left = canvas.width - 16 - state.lives * (w + gap) + gap;
   ctx.textAlign = 'right';
-  ctx.fillText(`Vidas: ${state.lives}`, canvas.width - 16, 30);
+  ctx.fillText('Vidas:', left - 10, 30);
+  for (let i = 0; i < state.lives; i++) {
+    drawSprite(ctx, 'ball', left + i * (w + gap), 30 - h / 2, w, h);
+  }
 }
 
 function drawEndMessage() {
