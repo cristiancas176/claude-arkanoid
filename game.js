@@ -4,23 +4,69 @@ const ctx = canvas.getContext('2d');
 // Máximo tiempo entre frames, para que la pelota no atraviese nada.
 const MAX_DT = 1 / 30;
 const PADDLE_SPEED = 500; // px/s con teclado
-const BALL_SPEED = 360; // px/s
 const SERVE_MIN_ANGLE = 20; // grados respecto a la vertical
 const SERVE_MAX_ANGLE = 60;
 const WALL = { x: 80, y: 60, columns: 10, blockW: 64, blockH: 32 };
 const BLOCK_POINTS = 10;
 const ROW_COLORS = ['red', 'yellow', 'cyan', 'magenta', 'hotpink', 'green']; // de arriba abajo
 
-function createBlocks() {
-  return ROW_COLORS.flatMap((color, row) =>
-    Array.from({ length: WALL.columns }, (_, column) => ({
-      x: WALL.x + column * WALL.blockW,
-      y: WALL.y + row * WALL.blockH,
-      w: WALL.blockW,
-      h: WALL.blockH,
-      color,
-      alive: true,
-    })),
+// Cada fila de layout tiene WALL.columns caracteres: '#' es un bloque y '.' un hueco.
+// speed es la velocidad de la pelota en px/s.
+const LEVELS = [
+  {
+    // Muro: 60 bloques
+    speed: 360,
+    layout: [
+      '##########',
+      '##########',
+      '##########',
+      '##########',
+      '##########',
+      '##########',
+    ],
+  },
+  {
+    // Pirámide: 30 bloques
+    speed: 410,
+    layout: [
+      '....##....',
+      '...####...',
+      '..######..',
+      '.########.',
+      '##########',
+    ],
+  },
+  {
+    // Damero: 30 bloques
+    speed: 460,
+    layout: [
+      '#.#.#.#.#.',
+      '.#.#.#.#.#',
+      '#.#.#.#.#.',
+      '.#.#.#.#.#',
+      '#.#.#.#.#.',
+      '.#.#.#.#.#',
+    ],
+  },
+];
+
+// El color depende de la fila, no del bloque.
+function createBlocks(layout) {
+  return layout.flatMap((cells, row) =>
+    [...cells].flatMap((cell, column) =>
+      cell === '#'
+        ? [
+            {
+              x: WALL.x + column * WALL.blockW,
+              y: WALL.y + row * WALL.blockH,
+              w: WALL.blockW,
+              h: WALL.blockH,
+              color: ROW_COLORS[row],
+              alive: true,
+            },
+          ]
+        : [],
+    ),
   );
 }
 
@@ -31,20 +77,64 @@ const sounds = {
 
 // Vuelve al inicio para que suene aunque el anterior no haya terminado.
 function playSound(sound) {
+  if (state.muted) return;
   sound.currentTime = 0;
   // Si el navegador bloquea el audio, el juego sigue sin sonido.
   sound.play().catch(() => {});
 }
 
+// Melodías generadas con Web Audio: onda cuadrada a volumen bajo.
+const MELODY_VOLUME = 0.05;
+const VICTORY_MELODY = { notes: [523, 659, 784, 1047], noteDuration: 0.12 }; // Hz, s
+const DEFEAT_MELODY = { notes: [392, 330, 262, 196], noteDuration: 0.18 };
+
+// Un único contexto, creado tras la primera pulsación: antes el navegador lo bloquea.
+let audioContext = null;
+
+function unlockAudio() {
+  try {
+    if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+  } catch {
+    // Sin Web Audio el juego sigue sin melodías.
+  }
+}
+
+function playMelody({ notes, noteDuration }) {
+  if (!audioContext || state.muted) return;
+  const start = audioContext.currentTime;
+  notes.forEach((frequency, i) => {
+    const noteStart = start + i * noteDuration;
+    const noteEnd = noteStart + noteDuration;
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = 'square';
+    oscillator.frequency.value = frequency;
+    // Bajar el volumen al final de cada nota evita chasquidos.
+    gain.gain.setValueAtTime(MELODY_VOLUME, noteStart);
+    gain.gain.linearRampToValueAtTime(0, noteEnd);
+    oscillator.connect(gain).connect(audioContext.destination);
+    oscillator.start(noteStart);
+    oscillator.stop(noteEnd);
+  });
+}
+
 const state = {
-  phase: 'serve', // 'serve' | 'playing' | 'paused' | 'won' | 'lost'
+  phase: 'serve', // 'serve' | 'playing' | 'paused' | 'cleared' | 'won' | 'lost'
+  level: 0, // índice en LEVELS; en pantalla se muestra level + 1
+  muted: false, // lo cambia M; ni el cambio de nivel ni el reinicio lo tocan
   score: 0,
   lives: 3,
   paddle: { x: 319, y: 560, w: 162, h: 14 },
   ball: { x: 392, y: 544, w: 16, h: 16, vx: 0, vy: 0 },
-  blocks: createBlocks(), // { x, y, w, h, color, alive }
+  blocks: [], // { x, y, w, h, color, alive }
   explosions: [], // { x, y, w, h, color, startTime }
 };
+state.blocks = createBlocks(currentLevel().layout);
+
+function currentLevel() {
+  return LEVELS[state.level];
+}
 
 const keys = { ArrowLeft: false, ArrowRight: false };
 let lastTime = null;
@@ -71,9 +161,10 @@ function serve() {
   const degrees = SERVE_MIN_ANGLE + Math.random() * (SERVE_MAX_ANGLE - SERVE_MIN_ANGLE);
   const angle = (degrees * Math.PI) / 180;
   const side = Math.random() < 0.5 ? -1 : 1;
+  const { speed } = currentLevel();
   stickBallToPaddle();
-  state.ball.vx = side * BALL_SPEED * Math.sin(angle);
-  state.ball.vy = -BALL_SPEED * Math.cos(angle);
+  state.ball.vx = side * speed * Math.sin(angle);
+  state.ball.vy = -speed * Math.cos(angle);
   state.phase = 'playing';
 }
 
@@ -86,22 +177,37 @@ function resetBall() {
 
 function loseLife() {
   state.lives -= 1;
-  if (state.lives === 0) state.phase = 'lost';
-  else resetBall();
+  if (state.lives === 0) {
+    state.phase = 'lost';
+    playMelody(DEFEAT_MELODY);
+  } else {
+    resetBall();
+  }
 }
 
+// Tras ganar o perder, la partida empieza de nuevo en el nivel 1.
 function restart() {
+  state.level = 0;
   state.score = 0;
   state.lives = 3;
-  state.blocks = createBlocks();
+  state.blocks = createBlocks(currentLevel().layout);
   state.explosions = [];
   resetBall();
 }
 
-// Espacio y clic: reinician tras ganar o perder; si no, sacan.
+// Carga el nivel siguiente con la pelota en la paleta; puntos y vidas se conservan.
+function nextLevel() {
+  state.level += 1;
+  state.blocks = createBlocks(currentLevel().layout);
+  state.explosions = [];
+  resetBall();
+}
+
+// Espacio y clic: reinician tras ganar o perder, pasan de nivel tras superarlo; si no, sacan.
 function pressAction() {
-  if (isWinAnimating()) return;
+  if (isLastBlockAnimating()) return;
   if (state.phase === 'won' || state.phase === 'lost') restart();
+  else if (state.phase === 'cleared') nextLevel();
   else serve();
 }
 
@@ -169,7 +275,9 @@ function hitBlocks(previous) {
   const { x, y, w, h, color } = block;
   state.explosions.push({ x, y, w, h, color, startTime: clock });
   state.score += BLOCK_POINTS;
-  if (state.blocks.every((other) => !other.alive)) state.phase = 'won';
+  if (state.blocks.every((other) => !other.alive)) {
+    state.phase = state.level < LEVELS.length - 1 ? 'cleared' : 'won';
+  }
 
   const before = overlap(previous, block);
   let vertical = before.y <= 0; // venía de arriba o de abajo
@@ -203,7 +311,10 @@ function moveBall(dt) {
 function updateExplosions(dt) {
   if (state.phase === 'paused') return;
   clock += dt * 1000;
+  const wasAnimating = isLastBlockAnimating();
   state.explosions = state.explosions.filter((e) => clock - e.startTime < EXPLOSION_DURATION);
+  // Suena cuando aparece el mensaje de victoria, una sola vez.
+  if (wasAnimating && !isLastBlockAnimating() && state.phase === 'won') playMelody(VICTORY_MELODY);
 }
 
 function update(dt) {
@@ -217,6 +328,7 @@ function update(dt) {
 }
 
 window.addEventListener('keydown', (event) => {
+  unlockAudio();
   if (event.code === 'Space') {
     event.preventDefault();
     if (!event.repeat) pressAction();
@@ -224,6 +336,10 @@ window.addEventListener('keydown', (event) => {
   }
   if (event.code === 'KeyP') {
     if (!event.repeat) togglePause();
+    return;
+  }
+  if (event.code === 'KeyM') {
+    if (!event.repeat) state.muted = !state.muted;
     return;
   }
   if (!(event.code in keys)) return;
@@ -249,6 +365,7 @@ window.addEventListener('mousemove', (event) => {
 });
 
 canvas.addEventListener('mousedown', (event) => {
+  unlockAudio();
   if (event.button === 0) pressAction();
 });
 
@@ -258,6 +375,8 @@ function drawHud() {
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.fillText(`Puntos: ${state.score}`, 16, 30);
+  ctx.textAlign = 'center';
+  ctx.fillText(`Nivel: ${state.level + 1}`, canvas.width / 2, 30);
   drawLives();
 }
 
@@ -273,14 +392,26 @@ function drawLives() {
   }
 }
 
-// La victoria espera a que el último bloque termine de romperse.
-function isWinAnimating() {
-  return state.phase === 'won' && state.explosions.length > 0;
+// La victoria y el nivel superado esperan a que el último bloque termine de romperse.
+function isLastBlockAnimating() {
+  return (state.phase === 'won' || state.phase === 'cleared') && state.explosions.length > 0;
+}
+
+function drawClearedMessage() {
+  if (state.phase !== 'cleared' || isLastBlockAnimating()) return;
+  const centerX = canvas.width / 2;
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 48px monospace';
+  ctx.fillText(`Nivel ${state.level + 1} superado`, centerX, 320);
+  ctx.font = '20px monospace';
+  ctx.fillText('Pulsa Espacio o haz clic para continuar', centerX, 370);
 }
 
 function drawEndMessage() {
   if (state.phase !== 'won' && state.phase !== 'lost') return;
-  if (isWinAnimating()) return;
+  if (isLastBlockAnimating()) return;
   const centerX = canvas.width / 2;
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'center';
@@ -331,6 +462,7 @@ function draw() {
   drawSprite(ctx, 'paddle', paddle.x, paddle.y, paddle.w, paddle.h);
   drawSprite(ctx, 'ball', ball.x, ball.y, ball.w, ball.h);
   drawHud();
+  drawClearedMessage();
   drawEndMessage();
   drawPauseMessage();
 }
