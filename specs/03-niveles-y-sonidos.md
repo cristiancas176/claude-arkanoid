@@ -1,6 +1,6 @@
 # SPEC 03 — Tres niveles y sonidos de final de partida
 
-> **Status:** Aprobado
+> **Status:** Implementado
 > **Depends on:** SPEC 01, SPEC 02
 > **Date:** 2026-12-14
 > **Objective:** Convertir la partida en una progresión de 3 niveles con dibujo y velocidad propios, con sonidos de victoria y derrota y la opción de silenciar.
@@ -117,21 +117,21 @@ Sonidos generados, con onda cuadrada y volumen bajo:
 
 ## Acceptance criteria
 
-- [ ] Al abrir `index.html` no hay errores en la consola.
-- [ ] El nivel 1 tiene 60 bloques, el 2 es una pirámide de 30 y el 3 un damero de 30.
-- [ ] La pelota va a 360, 410 y 460 px/s en los niveles 1, 2 y 3.
-- [ ] El marcador muestra el número del nivel actual.
-- [ ] Al superar los niveles 1 y 2 aparece «Nivel N superado» cuando termina la última explosión.
-- [ ] Espacio y clic no cargan el siguiente nivel antes de que aparezca ese mensaje.
-- [ ] Tras el mensaje, Espacio o clic carga el siguiente nivel con la pelota pegada a la paleta, sin sacarla.
-- [ ] Los puntos y las vidas se conservan al cambiar de nivel.
-- [ ] Al superar el nivel 3 aparece el mensaje de victoria, y con todos los bloques rotos son 1200 puntos.
-- [ ] Tras ganar o perder, Espacio o clic vuelve al nivel 1 con 3 vidas y 0 puntos.
-- [ ] El sonido de victoria suena una vez, al aparecer el mensaje de victoria.
-- [ ] El sonido de derrota suena una vez, al perder la última vida.
-- [ ] Perder una vida que no sea la última no hace sonar la melodía de derrota.
-- [ ] `M` silencia y reactiva el rebote, la rotura, la victoria y la derrota.
-- [ ] El silencio se mantiene al cambiar de nivel y al reiniciar la partida.
+- [x] Al abrir `index.html` no hay errores en la consola.
+- [x] El nivel 1 tiene 60 bloques, el 2 es una pirámide de 30 y el 3 un damero de 30.
+- [x] La pelota va a 360, 410 y 460 px/s en los niveles 1, 2 y 3.
+- [x] El marcador muestra el número del nivel actual.
+- [x] Al superar los niveles 1 y 2 aparece «Nivel N superado» cuando termina la última explosión.
+- [x] Espacio y clic no cargan el siguiente nivel antes de que aparezca ese mensaje.
+- [x] Tras el mensaje, Espacio o clic carga el siguiente nivel con la pelota pegada a la paleta, sin sacarla.
+- [x] Los puntos y las vidas se conservan al cambiar de nivel.
+- [x] Al superar el nivel 3 aparece el mensaje de victoria, y con todos los bloques rotos son 1200 puntos.
+- [x] Tras ganar o perder, Espacio o clic vuelve al nivel 1 con 3 vidas y 0 puntos.
+- [x] El sonido de victoria suena una vez, al aparecer el mensaje de victoria.
+- [x] El sonido de derrota suena una vez, al perder la última vida.
+- [x] Perder una vida que no sea la última no hace sonar la melodía de derrota.
+- [x] `M` silencia y reactiva el rebote, la rotura, la victoria y la derrota.
+- [x] El silencio se mantiene al cambiar de nivel y al reiniciar la partida.
 
 ## Decisions
 

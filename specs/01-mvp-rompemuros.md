@@ -1,6 +1,6 @@
 # SPEC 01 — MVP jugable de Rompemuros
 
-> **Status:** Aprobado
+> **Status:** Implementado
 > **Depends on:** —
 > **Date:** 2026-12-13
 > **Objective:** Crear un nivel jugable en canvas donde el jugador usa la paleta y la pelota para romper todos los bloques, con vidas, puntos, victoria y derrota.
@@ -78,20 +78,20 @@ Convenciones:
 
 ## Acceptance criteria
 
-- [ ] Al abrir `index.html` no hay errores en la consola.
-- [ ] Se ven 60 bloques en 6 filas de colores distintos.
-- [ ] La paleta se mueve con las flechas y con el ratón, y nunca sale del canvas.
-- [ ] La pelota sigue a la paleta hasta que se pulsa Espacio o se hace clic.
-- [ ] La pelota sale hacia arriba, y el ángulo cambia entre saques.
-- [ ] La pelota rebota en paredes, techo, paleta y bloques.
-- [ ] Cada bloque desaparece de un golpe y suma exactamente 10 puntos.
-- [ ] Cuando la pelota cae, se resta una vida y la pelota vuelve a la paleta.
-- [ ] Al perder la tercera vida aparece el mensaje de derrota.
-- [ ] Al romper el bloque número 60 aparece el mensaje de victoria con 600 puntos.
-- [ ] Tras ganar o perder, Espacio o clic reinicia con 3 vidas, 0 puntos y el muro completo.
-- [ ] `P` pausa y reanuda la partida sin mover ni perder la pelota.
-- [ ] Suena `ball-bounce.mp3` en los rebotes y `break-sound.mp3` al romper un bloque.
-- [ ] Cada bloque roto muestra su animación de explosión.
+- [x] Al abrir `index.html` no hay errores en la consola.
+- [x] Se ven 60 bloques en 6 filas de colores distintos.
+- [x] La paleta se mueve con las flechas y con el ratón, y nunca sale del canvas.
+- [x] La pelota sigue a la paleta hasta que se pulsa Espacio o se hace clic.
+- [x] La pelota sale hacia arriba, y el ángulo cambia entre saques.
+- [x] La pelota rebota en paredes, techo, paleta y bloques.
+- [x] Cada bloque desaparece de un golpe y suma exactamente 10 puntos.
+- [x] Cuando la pelota cae, se resta una vida y la pelota vuelve a la paleta.
+- [x] Al perder la tercera vida aparece el mensaje de derrota.
+- [x] Al romper el bloque número 60 aparece el mensaje de victoria con 600 puntos.
+- [x] Tras ganar o perder, Espacio o clic reinicia con 3 vidas, 0 puntos y el muro completo.
+- [x] `P` pausa y reanuda la partida sin mover ni perder la pelota.
+- [x] Suena `ball-bounce.mp3` en los rebotes y `break-sound.mp3` al romper un bloque.
+- [x] Cada bloque roto muestra su animación de explosión.
 
 ## Decisions
 
